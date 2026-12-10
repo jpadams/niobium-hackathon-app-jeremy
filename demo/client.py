@@ -52,7 +52,14 @@ def main():
     ap.add_argument("--query", default="baseline-acme")
     ap.add_argument("--weights", help="graph adapter output (default data/expected/<query>.csv)")
     ap.add_argument("--no-auditor", action="store_true")
+    ap.add_argument("--json", action="store_true",
+                    help="agent mode: print only the analyst's JSON on stdout; the auditor copy is "
+                         "computed and filed in <home>/audit_vault/ but not decrypted")
     a = ap.parse_args()
+    if a.json:                                   # keep stdout for the one JSON answer
+        global print
+        _p = print
+        print = lambda *x, **k: _p(*x, file=sys.stderr, **k)
     home = Path(a.home)
     weights = Path(a.weights or ROOT / "data" / "expected" / f"{a.query}.csv")
     cov_file = weights.with_suffix(".coverage.json")
@@ -110,6 +117,17 @@ def main():
     # 6a. key service: band only
     out = json.loads(sh(BIN / "exposure_decrypt", keys["bank"], results["bank"], "band"))
     print(f"\n  ANALYST SEES:  {a.query}: {out['band'].upper()}")
+    if a.json:
+        vault = home / "audit_vault"
+        vault.mkdir(exist_ok=True)
+        filed = None
+        if "auditor" in roles:
+            filed = vault / f"{a.query}.ct"
+            filed.write_bytes(results["auditor"].read_bytes())
+            (vault / f"{a.query}.weights.csv").write_bytes(weights.read_bytes())
+        _p(json.dumps({"band": out["band"], "ledger_snapshot": snapshot,
+                       "auditor_report_filed": str(filed.relative_to(ROOT)) if filed else None}))
+        return
 
     # 6b. auditor: itemized report, reconciled to the ledger
     if "auditor" in roles:

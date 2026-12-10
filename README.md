@@ -101,6 +101,37 @@ set -a; source aura.env; set +a                 # Aura credentials file, git-ign
 .venv/bin/python cypher/run_exposure.py export demo/requests baseline-acme acme-acquires-delta
 ```
 
+## The exposure agent (local MCP server)
+
+`agent/exposure_mcp.py` gives any MCP client (Claude Code, Claude Desktop) four
+tools:
+
+- **`find_company`**, **`group_structure`** and **`company_loans`**: read the
+  company structure from Aura. They never return amounts.
+- **`check_exposure(company, acquire=[...], sell=[...], guarantee=[...])`**:
+  runs the reviewed exposure template on the live graph, with any what-if edits
+  applied inside a transaction that is rolled back. It then runs the encrypted
+  check on the Fog through `./vm.sh` and returns the **band** plus coverage
+  (entity and loan counts, query hash).
+
+The agent picks the company and the interventions, but it never writes the
+Cypher and never sees a balance, a total or a key. The auditor's encrypted copy
+is filed on the VM for the auditor.
+
+```bash
+.venv/bin/pip install -r agent/requirements.txt
+# Claude Code picks up .mcp.json in this folder (approve "private-exposure" with /mcp).
+# Ask: "Is the Acme group near its limit? What if Acme Holdings buys 60% of Delta?"
+EXPOSURE_MODE=cpu .venv/bin/python agent/exposure_mcp.py   # faster, VM CPU instead of the Fog
+```
+
+- **Keys are sent once:** the VM keeps one long-running compute gateway per
+  mode, so keys and the encrypted ledger are uploaded once per session.
+- **Overlapping-query rule:** the key service refuses a selection that differs
+  from an earlier one in the session by fewer than 2 loans, because that could
+  isolate a single balance (DESIGN.md §4). Reset it between demo rehearsals
+  with `./vm.sh "rm -f run_agent/key_service_history.json"`.
+
 ## The graph side (Neo4j)
 
 ```bash

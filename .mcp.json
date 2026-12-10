@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "private-exposure": {
+      "command": ".venv/bin/python",
+      "args": ["agent/exposure_mcp.py"],
+      "env": { "EXPOSURE_MODE": "fog" }
+    }
+  }
+}

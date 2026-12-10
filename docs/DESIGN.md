@@ -503,3 +503,18 @@ claim would be dropped.
   against a predicted 0.002–0.02 ¢ (2⁻⁴⁵ to 2⁻⁴⁸). It's still well inside the
   0.5 ¢ limit. All other predictions held: 2 primes in the output, and sizes
   within 2% of the Stage 6 estimates. Details are in docs/RESULTS.md.
+
+### Agent front door (local MCP server)
+
+`agent/exposure_mcp.py` exposes the graph lookups and `check_exposure` to an
+MCP client. It matches the plan in §5 and §6: the agent selects a company and
+any do() interventions, while the reviewed template computes the selection.
+The weights go straight to the VM, where they're encrypted under the bank and
+auditor public keys, computed on the Fog, and decrypted by the key service,
+which returns the band only. The weights list never enters the agent's context.
+
+The key service enforces §4's overlapping-query rule: within a session, it
+refuses a selection that differs from an earlier one by fewer than 2 loans.
+Tested: "Cascade today", then "Cascade + a 100% guarantee of one outside loan"
+(a difference of 1 loan) was refused.
+

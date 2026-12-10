@@ -1,0 +1,4 @@
+neo4j
+truststore
+mcp>=2.3
+pydantic
