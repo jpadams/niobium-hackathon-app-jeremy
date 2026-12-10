@@ -73,6 +73,34 @@ ALL PASS (fog)
 2 × 3.15 MB of encrypted weights and downloads 2 × 2.1 MB of results. The keys
 are 168 MB, and the Fog client currently re-sends them with every bank job.
 
+## Two-process demo (client and server talk only over HTTP)
+
+```bash
+./vm.sh "./demo/run_demo.sh fog"                     # or cpu / sim; default queries: Acme today + Acme buys Delta
+./vm.sh "./demo/run_demo.sh fog cascade-guarantees"  # any query names
+```
+
+- **`demo/server.py`** is the compute-side gateway. It holds contexts,
+  evaluation keys and ciphertexts only. It refuses to start if a secret key is
+  in its home, refuses (HTTP 403) any upload that isn't on its allow-list, and
+  logs byte counts only. On the Fog it runs each computation under `fog submit`.
+- **`demo/client.py`** is the bank side. Each role has its own folder: key
+  service, auditor, core banking and graph adapter. It sends keys and the
+  encrypted ledger once per session, then only the encrypted weights for each
+  query. It prints what the analyst sees (the band) and what the auditor sees
+  (line items reconciled to the ledger).
+- The server URL is a flag (`--server`), so the server home can run on a
+  different host.
+
+The demo reads weights from `demo/requests/<query>.csv` when present. That's
+where the live-graph export (for example, from Aura) goes:
+
+```bash
+set -a; source aura.env; set +a                 # Aura credentials file, git-ignored
+.venv/bin/python cypher/run_exposure.py load    # once: put the synthetic graph in Aura
+.venv/bin/python cypher/run_exposure.py export demo/requests baseline-acme acme-acquires-delta
+```
+
 ## The graph side (Neo4j)
 
 ```bash

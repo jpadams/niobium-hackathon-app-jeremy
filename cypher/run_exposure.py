@@ -4,6 +4,9 @@
   load   load data/graph/*.csv into Neo4j (wipes the database first)
   run    run every query in data/scenarios.json through cypher/exposure.cypher,
          write out/weights/<name>.csv, and compare with data/expected/<name>.csv
+  export <dir> [name ...]
+         the graph adapter's hand-off: write <dir>/<name>.csv (slot, weight) and
+         <dir>/<name>.coverage.json (entities, obligations, query hash, source)
 
 What-if scenarios are applied as graph surgery inside a transaction that is
 rolled back afterwards, so the stored graph never changes.
@@ -14,6 +17,7 @@ against a local Docker Neo4j or Aura (neo4j+s://...).
 """
 
 import csv
+import hashlib
 import json
 import os
 import sys
@@ -63,9 +67,12 @@ def apply_scenario(tx, sc):
                g=e["guarantor"], s=int(e["slot"]), f=float(e["fraction"])).consume()
 
 
-def run(driver, db):
+def run(driver, db, out=OUT, names=None, compare=True, source=""):
     scenarios = json.loads((ROOT / "data" / "scenarios.json").read_text())
-    OUT.mkdir(parents=True, exist_ok=True)
+    if names:
+        scenarios = [sc for sc in scenarios if sc["name"] in names]
+        assert scenarios, f"no such query: {names}"
+    out.mkdir(parents=True, exist_ok=True)
     ok = True
     for sc in scenarios:
         with driver.session(database=db) as s:
@@ -77,10 +84,18 @@ def run(driver, db):
                 tx.rollback()                     # never change the stored graph
         got = {r["slot"]: float(r["weight"]) for r in res}
         entities = res[0]["entities"] if res else 0
-        with open(OUT / f"{sc['name']}.csv", "w", newline="") as f:
+        with open(out / f"{sc['name']}.csv", "w", newline="") as f:
             w = csv.writer(f, lineterminator="\n")
             w.writerow(["slot", "weight"])
             w.writerows((k, f"{v:g}") for k, v in sorted(got.items()))
+        qhash = hashlib.sha256((TEMPLATE + json.dumps(sc, sort_keys=True)).encode()).hexdigest()
+        (out / f"{sc['name']}.coverage.json").write_text(json.dumps({
+            "query": sc["name"], "anchor": sc["anchor"], "scenario": sc.get("description", "today"),
+            "entities": entities, "obligations": len(got), "query_hash": qhash,
+            "graph": source}, indent=2) + "\n")
+        if not compare:
+            print(f"{sc['name']:22} entities={entities:3d} obligations={len(got):3d} -> {out}")
+            continue
         with open(ROOT / "data" / "expected" / f"{sc['name']}.csv") as f:
             want = {int(r["slot"]): float(r["weight"]) for r in csv.DictReader(f)}
         same = got.keys() == want.keys() and all(abs(got[k] - want[k]) < 1e-12 for k in got)
@@ -93,13 +108,17 @@ def run(driver, db):
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
     uri = os.environ.get("NEO4J_URI", "bolt://localhost:7687")
-    auth = (os.environ.get("NEO4J_USER", "neo4j"), os.environ["NEO4J_PASSWORD"])
+    auth = (os.environ.get("NEO4J_USERNAME", os.environ.get("NEO4J_USER", "neo4j")),
+            os.environ["NEO4J_PASSWORD"])
     db = os.environ.get("NEO4J_DATABASE", "neo4j")
     with GraphDatabase.driver(uri, auth=auth) as driver:
         if cmd == "load":
             load(driver, db)
         elif cmd == "run":
             sys.exit(0 if run(driver, db) else 1)
+        elif cmd == "export" and len(sys.argv) > 2:
+            host = uri.split("://")[-1].split(".")[0]          # instance id only, no credentials
+            run(driver, db, Path(sys.argv[2]), sys.argv[3:], compare=False, source=host)
         else:
             sys.exit(__doc__)
 
