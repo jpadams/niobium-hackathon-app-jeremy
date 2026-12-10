@@ -1,62 +1,58 @@
 # Talk track (about 3:00, read on phone)
 
-Pace: ~130 words/min. Bold = action. Don't read the stage directions aloud.
+Matches the deck: `~/src/experience-deck`, branch `fhe-demo`, `src/fhe.tsx`.
+Pace ~130 words/min. **Bold** = action. Don't read stage directions aloud.
 
-## 0:00 Slide 1 (20 s)
+## 0:00 Title (10 s)
+"Exposure is not a field. The graph decides what counts. The Fog does the math blind."
 
-"Exposure is what a bank could lose if a borrower and everyone tied to it
-failed. Regulators cap it per connected group. To know how close you are, you
-need balances from the ledger *and* ownership from a graph. Normally someone
-sees both in the clear. We built a check where nobody does."
+## 0:10 The business question (25 s)
+"How close are we to our exposure limit on the Acme group? Exposure is what a
+bank could lose if a borrower and everyone tied to it failed, and regulators cap
+it per connected group. Two halves: *who is Acme* is a graph question. *How much
+they owe* is the sensitive part. Neo4j does the first. The Fog does the second,
+encrypted." **(click)**
 
-## 0:20 Slide 2 (25 s)
+## 0:35 What counts is graph data (25 s)
+"Exposure is a concept in the graph. It comprises evidence types, each with a
+factor: drawn loans, guarantees. Salesforce, SAP, PagerDuty would be the same
+engine, other slices." **(click: undrawn lines light up)** "Adding one is a
+graph edit, not a crypto change."
 
-"Neo4j works out the group and which loans count. It never sees a balance. The
-Niobium Fog adds everything up, encrypted. The bank's key service decrypts one
-thing: a band, from Low to Breached. Never an amount."
+## 1:00 Privacy model (30 s)
+"Six parties. Nobody holds the money *and* the selection." **(click)** "The
+analyst sees a band. The auditor sees the books." **(click)** "The server
+refuses keys, the key service refuses subtraction."
 
-## 0:45 DEMO (1:45)
+## 1:30 How it works (20 s)
+"Cypher picks the loans, we encrypt with public keys, the Fog sums balance times
+weight, blind. Out comes a band, or line items for the auditor."
 
-**Ask:** "What's our exposure to the Acme group?"
+## 1:50 LIVE (35 s)
+**Ask:** "What's our exposure to the Acme group?" -> Moderate (~16-18 s;
+talk over it: "real FPGA, encrypted data")
+**Run:** `./scripts/demo.sh add` -- "Head of credit risk: undrawn lines now count at 50%."
+**Ask:** "Ask again, and why did it change?" -> Elevated. "Same encrypted program."
+**Ask (if time):** "What if Acme Holdings buys 60% of Delta Holdings?" -> Breached, 1.13x.
+Optional graph view: `./scripts/demo.sh show`
 
-"Nine companies, 46 items. Moderate. Computed on the Fog, about 18 seconds."
-*(Talk over the wait: "That's real FPGA hardware, on encrypted data.")*
+## 2:25 Results (15 s)
+"Exact to the cent, about 16 seconds a question."
 
-**Run:** `./scripts/demo.sh show` *(point at the 2 evidence types)*
+## 2:40 Caveats and next steps (12 s)
+"Synthetic data. Next: threshold decryption, so no one party opens the books."
 
-"Here's the point. What counts as exposure isn't hardcoded. It's in the graph."
-
-**Run:** `./scripts/demo.sh add`
-
-"The head of credit risk says undrawn credit lines now count, at 50%. One Cypher
-edit, dated and approved."
-
-**Ask:** "Ask again, and why did it change?"
-
-"Elevated. Same encrypted program. Only the graph's selection changed, and the
-agent can explain why."
-
-**Ask:** "What if Acme Holdings buys 60% of Delta Holdings?"
-
-"Breached, at 1.13 times the limit. And that was a what-if, before any deal."
-
-## 2:30 Slide 3 (30 s)
-
-"Exposure isn't a field. Changing the definition is a graph edit, with an audit
-trail, and the cryptography doesn't change. An auditor can decrypt the itemized
-report with a separate key. Next, threshold decryption, so neither the bank nor
-the auditor can open the book alone. Thanks."
+## 2:52 Takeaway (8 s)
+"The graph decides what counts. The Fog computes it blind."
 
 ---
 
 ## If something goes wrong
-
-- Fog slow or fails: re-record that take; `./scripts/demo.sh prep` warms it first.
+- Fog slow or fails: `EXPOSURE_MODE=cpu`, or show rehearsal output.
 - Band not as expected: `./scripts/demo.sh status`, then `show`.
 - After recording: `./scripts/demo.sh remove`.
 
 ## Before you hit record
-
 1. `./scripts/demo.sh prep`
-2. Phone propped beside the screen, brightness up, auto-lock off
-3. Do one dry run to time it. Cut slide 2 first if you're over.
+2. Phone beside the screen, brightness up, auto-lock off
+3. One dry run to time it. If over, trim How it works first.
