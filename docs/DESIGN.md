@@ -226,20 +226,23 @@ generates a key pair, keeps the secret key, and publishes the public key.
   same with the weights. The Fog runs the same multiply on each copy. It sums
   the bank copy and leaves the auditor copy itemized. That doubles the upload
   and the compute, but at depth 1 that's cheap.
-- **Version 2, proxy re-encryption (later upgrade):** everything is encrypted
-  under the bank key only. The bank creates a *re-encryption key* from the
-  bank's secret key and the auditor's public key, and gives it to the Fog. The
-  Fog converts the per-loan product into a ciphertext under the auditor's key,
-  with nothing decrypted along the way (OpenFHE `ReKeyGen` / `ReEncrypt`, part
-  of its PRE feature). This halves the upload and compute. **Open questions to
-  settle first:**
-  1. Does the Fog record and replay `ReEncrypt`? Ask Niobium.
-  2. In version 2 the bank's key could still unlock the product *before*
-     conversion, if the key service ever got that intermediate. Operational
-     separation still matters.
+- **Next version: threshold decryption (decided 2026-12-10, replaces the
+  earlier proxy re-encryption plan).** Who has to be trusted under each option:
 
-  The circuit, the twin and the outputs are the same in both versions, so the
-  upgrade only changes the key setup and adds one operation.
+  | Option | How the auditor reads | Who must be trusted | Failure mode |
+  |---|---|---|---|
+  | **v1: two encrypted copies (built)** | Auditor key decrypts `P_aud` | Whoever holds `B_aud` (the whole book under the auditor key) keeps it away from the auditor | Mis-handling `B_aud` leaks the whole book to the auditor |
+  | **Proxy re-encryption (rejected)** | A proxy turns bank-key ciphertexts into auditor-key ciphertexts with a conversion key | The proxy, which runs off the Fog, holds a conversion key that works on **any** bank-key ciphertext, including the encrypted ledger | A malicious, mistaken or colluding proxy hands the auditor the whole book. The proxy can't read data, but it decides who can. |
+  | **Threshold decryption (next)** | The auditor key is split: bank + auditor (2-of-2), or bank + auditor + regulator (2-of-3). The bank gives a partial decryption of *one* audited ciphertext, and the auditor completes it. | Nobody alone. Each report needs both parties' consent on that specific ciphertext. | The parties collude, which is the dual control audits already assume |
+
+  - Niobium confirmed that anything that runs in OpenFHE runs on the Fog, and
+    that re-encryption or threshold steps happen off the Fog, at the edges.
+  - OpenFHE supports multiparty key generation and threshold decryption for
+    CKKS. Threshold CKKS needs noise flooding for security, which probably
+    means larger parameters. The exact-cents margin (0.15 ¢ measured against
+    0.5 ¢) has to be re-measured before that claim is kept.
+  - Side benefit: with a single joint key, the bank and auditor results can
+    come from **one** Fog job instead of two.
 - **Only `P_aud` goes to the auditor.** `B_aud` is the *whole book* under the
   auditor's key, so it stays at the Fog side and is never handed to the
   auditor. Same operational separation as the key service.
@@ -410,9 +413,9 @@ outputs U     -> key service  -> decrypt -> band (Low … Breached)
 - **Relinearization keys:** one per key holder.
 - **Multiple batches:** a book bigger than 32,768 loans uses more batches. Add
   each batch's `P_bank` before the rotations, so the rotations still run once.
-- **Version 2 (proxy re-encryption, §9):** drop `B_aud` and `W_aud`, and
-  compute `P_aud = ReEncrypt(P_bank_before_sum, rk_bank→aud)`. The circuit is
-  otherwise identical.
+- **Next version (threshold decryption, §9):** one joint key split between
+  the bank and the auditor. Drop `B_aud` and `W_aud`; return `U` and the
+  itemized `P` from one Fog job. The circuit is otherwise identical.
 - **Bands later (Stage 2 decision):** the encrypted comparison would come
   after `U`, behind a switch.
 
