@@ -106,7 +106,7 @@ set -a; source aura.env; set +a                 # Aura credentials file, git-ign
 ```bash
 docker run -d --name exposure-neo4j -p 7474:7474 -p 7687:7687 \
   -e NEO4J_AUTH=neo4j/exposure-demo neo4j:5
-python3 -m venv .venv && .venv/bin/pip install neo4j
+python3 -m venv .venv && .venv/bin/pip install neo4j truststore   # truststore: TLS checked via the OS keychain
 export NEO4J_PASSWORD=exposure-demo     # NEO4J_URI=neo4j+s://<id>.databases.neo4j.io for Aura
 .venv/bin/python cypher/run_exposure.py load
 .venv/bin/python cypher/run_exposure.py run    # writes out/weights/*.csv and checks them against data/expected
