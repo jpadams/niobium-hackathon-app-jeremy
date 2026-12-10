@@ -6,6 +6,8 @@
 #   ./scripts/demo.sh add      live edit: exposure now comprises undrawn credit lines (x 0.5)
 #   ./scripts/demo.sh remove   reset: undrawn credit lines no longer count
 #   ./scripts/demo.sh status   what exposure comprises right now + recent Fog jobs
+#   ./scripts/demo.sh show [id]  what the graph selects for the group (default C0000):
+#                              the definition with its audit trail + items by evidence type
 #
 # Needs: aura.env (git-ignored), .venv with agent/requirements.txt, neo4j-cli,
 # vm.env (VM connected, fog logged in on the VM).
@@ -53,6 +55,23 @@ PY
     ;;
   remove)
     cy cypher/ontology_remove_commitments.cypher
+    ;;
+  show)
+    # What the graph says right now: the definition (with audit trail), and
+    # which items it selects for the group, by evidence type. Read-only.
+    ANCHOR="${2:-C0000}"
+    echo "== exposure comprises (the governed definition)"
+    neo4j-cli query --env aura.env --format toon \
+      "MATCH (:Concept {key:'exposure'})-[r:COMPRISES]->(t:EvidenceType)
+       RETURN t.name AS evidence, t.factor AS factor, toString(r.since) AS since, r.approved_by AS approved_by ORDER BY t.key" \
+      | sed -n '/rows/,/^truncated/p' | grep -v truncated
+    echo "== items selected for group of $ANCHOR, by evidence type"
+    q="$(sed "s/\$anchor/'$ANCHOR'/g" cypher/exposure.cypher)
+       // summarise
+       "
+    neo4j-cli query --env aura.env --format toon \
+      "CALL () { $(grep -v '^//' <<<"$q") } RETURN type, count(*) AS items, max(entities) AS entities, max(ignored_types) AS ignored_types ORDER BY type" \
+      | sed -n '/rows/,/^truncated/p' | grep -v truncated
     ;;
   status)
     definition
