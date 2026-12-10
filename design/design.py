@@ -14,7 +14,16 @@ Exposure rules (the same rules the Cypher template implements):
   R3  Each loan whose borrower is in the group counts at weight 1.
   R4  A loan to an outside borrower that group members guarantee counts at
       weight min(1, sum of the guaranteed fractions).
-  R5  Utilization = sum(weight * balance) / limit.  Every loan is counted once.
+  R5  Utilization = sum(weight * amount) / limit.  Every item is counted once.
+  R6  An undrawn credit line (commitment) of a group member counts at the
+      credit conversion factor of the `undrawn_commitment` evidence type.
+
+Evidence ontology ("exposure is not a field"): (:Concept {key:'exposure'})
+-[:COMPRISES]->(:EvidenceType {key, factor}). Each rule above applies only when
+its evidence type is comprised, and every weight is multiplied by that type's
+factor. At the start, loans (R3) and guarantees (R4) are comprised; undrawn
+commitments (R6) are present but not comprised until the presenter adds the
+edge. Slide-only types from the customer-exposure story have no rule here.
 
 Bands (share of the limit used):
   Low < 0.50 <= Moderate < 0.75 <= Elevated < 0.90 <= Critical < 1.00 <= Breached
@@ -39,6 +48,30 @@ CONTROL_PCT = 50.0            # strictly above this => control (R1)
 BANDS = [(1.00, "Breached"), (0.90, "Critical"), (0.75, "Elevated"),
          (0.50, "Moderate"), (0.0, "Low")]
 EDGES = [0.50, 0.75, 0.90, 1.00]
+
+# The evidence ontology. `comprised` = linked from Exposure at load time.
+EVIDENCE = [
+    {"key": "on_balance_loan", "name": "Loans drawn", "source_system": "Core banking",
+     "factor": 1.0, "rule": "R3", "domain": "bank", "comprised": True},
+    {"key": "guarantee_given", "name": "Guarantees given (x guaranteed fraction)",
+     "source_system": "Loan servicing", "factor": 1.0, "rule": "R4", "domain": "bank", "comprised": True},
+    {"key": "undrawn_commitment", "name": "Undrawn credit lines (credit conversion factor)",
+     "source_system": "Core banking", "factor": 0.5, "rule": "R6", "domain": "bank", "comprised": False},
+    # Slide-only: the same engine's other slices (no data, no rule in this demo)
+    {"key": "contract_obligation", "name": "Contract obligation", "source_system": "Salesforce",
+     "factor": None, "rule": None, "domain": "customer", "comprised": False},
+    {"key": "outstanding_invoice", "name": "Outstanding invoices (AR aging)", "source_system": "SAP",
+     "factor": None, "rule": None, "domain": "customer", "comprised": False},
+    {"key": "service_incident", "name": "Service incidents vs SLA", "source_system": "PagerDuty",
+     "factor": None, "rule": None, "domain": "customer", "comprised": False},
+    {"key": "production_dependency", "name": "Production dependency (blast radius)",
+     "source_system": "GitHub", "factor": None, "rule": None, "domain": "customer", "comprised": False},
+    {"key": "security_risk", "name": "Open vulnerabilities on the critical path",
+     "source_system": "Security", "factor": None, "rule": None, "domain": "customer", "comprised": False},
+]
+RULED = {e["key"] for e in EVIDENCE if e["rule"]}
+DEFAULT_COMPRISED = [e["key"] for e in EVIDENCE if e["comprised"]]
+FACTOR = {e["key"]: e["factor"] for e in EVIDENCE}
 
 ROOT = Path(__file__).resolve().parent.parent
 GRAPH = ROOT / "data" / "graph"      # what the graph service holds: no balances
@@ -131,7 +164,9 @@ def balances_for(rng, loans):
 # Exposure rules R1-R5
 # --------------------------------------------------------------------------
 
-def exposure_weights(anchor, owns, loans, guarantees):
+def exposure_weights(anchor, owns, loans, guarantees, commitments=(), evidence=None):
+    """Returns ({slot: weight}, members, {slot: evidence_type})."""
+    evidence = set(DEFAULT_COMPRISED if evidence is None else evidence) & RULED
     controls_up = {}            # child -> controlling parent
     controls_down = {}          # parent -> [children]
     for o, c, pct in owns:
@@ -151,17 +186,24 @@ def exposure_weights(anchor, owns, loans, guarantees):
         if x not in members:
             members.add(x)
             stack += controls_down.get(x, [])
-    w = {}
-    for s, b in loans:                                        # R3
-        if b in members:
-            w[s] = 1.0
-    gsum = {}
-    for g, s, f in guarantees:                                # R4
-        if g in members and s not in w:
-            gsum[s] = gsum.get(s, 0.0) + f
-    for s, f in gsum.items():
-        w[s] = min(1.0, f)
-    return w, members
+    w, kind = {}, {}
+    borrower = dict(loans)
+    if "on_balance_loan" in evidence:                         # R3
+        for s, b in loans:
+            if b in members:
+                w[s], kind[s] = FACTOR["on_balance_loan"], "on_balance_loan"
+    if "guarantee_given" in evidence:                         # R4
+        gsum = {}
+        for g, s, f in guarantees:
+            if g in members and borrower[s] not in members:
+                gsum[s] = gsum.get(s, 0.0) + f
+        for s, f in gsum.items():
+            w[s], kind[s] = FACTOR["guarantee_given"] * min(1.0, f), "guarantee_given"
+    if "undrawn_commitment" in evidence:                      # R6
+        for holder, s in commitments:
+            if holder in members:
+                w[s], kind[s] = FACTOR["undrawn_commitment"], "undrawn_commitment"
+    return w, members, kind
 
 
 def utilization(w, cents):
@@ -197,7 +239,7 @@ def main():
     # natural size.
     targets = {"Acme": 0.62, "Borealis": 0.93, "Cascade": 0.41}
     for g, target in targets.items():
-        w, members = exposure_weights(groups[g][0], owns, loans, guarantees)
+        w, members, _ = exposure_weights(groups[g][0], owns, loans, guarantees)
         own = [s for s in w if borrower[s] in members]
         other = sum(w[s] * bal[s] for s in w if s not in own)
         mine = sum(bal[s] for s in own)
@@ -226,6 +268,30 @@ def main():
     # Calibration above works in whole $1,000s; add realistic dollars-and-cents.
     cents = {s: round(b * 100_000_000) + rng.randint(0, 99_999) for s, b in sorted(bal.items())}
 
+    # Undrawn credit lines (R6). Own RNG so the loan book above is unchanged.
+    # Slots continue after the loans: a slot is an evidence item, not only a loan.
+    rng2 = random.Random(SEED + 6)
+    commitments = []                                    # (holder, slot)
+    undrawn = {}                                        # slot -> cents
+    def line(holder, musd):
+        slot = len(loans) + len(commitments)
+        commitments.append((holder, slot))
+        undrawn[slot] = round(musd * 100_000_000) + rng2.randint(0, 99_999)
+    # Group totals sized so counting them at the 50% factor moves the band:
+    # Acme 0.62 -> ~0.80 (Elevated), Borealis 0.93 -> ~1.05 (Breached),
+    # Cascade 0.41 -> ~0.47 (still Low).
+    for g, total_musd, n in (("Acme", 360.0, 3), ("Borealis", 240.0, 3), ("Cascade", 120.0, 2)):
+        holders = rng2.sample(groups[g], n)
+        parts = [rng2.uniform(0.5, 1.5) for _ in holders]
+        for h, p in zip(holders, parts):
+            line(h, round(total_musd * p / sum(parts), 3))
+    bg_ids = [c for c, _, kind in companies if kind == "background"]
+    for h in rng2.sample(bg_ids, len(bg_ids) // 4):
+        line(h, round(min(40.0, max(0.5, rng2.lognormvariate(1.5, 0.9))), 3))
+    assert len(loans) + len(commitments) <= SLOTS, "book exceeds one ciphertext"
+    cents.update(undrawn)
+
+    with_c = {"enable_evidence": ["undrawn_commitment"]}
     scenarios = [
         {"name": "baseline-acme", "group": "Acme", "anchor": groups["Acme"][0]},
         {"name": "baseline-borealis", "group": "Borealis", "anchor": groups["Borealis"][4]},
@@ -239,6 +305,12 @@ def main():
         {"name": "cascade-guarantees", "group": "Cascade", "anchor": groups["Cascade"][0],
          "description": f"do(Cascade Holdings guarantees 100% of loan slot {big_outside})",
          "add_guarantees": [{"guarantor": groups["Cascade"][0], "slot": big_outside, "fraction": 1.0}]},
+        {"name": "acme-with-commitments", "group": "Acme", "anchor": groups["Acme"][0],
+         "description": "Exposure also comprises undrawn credit lines x 50% CCF", **with_c},
+        {"name": "borealis-with-commitments", "group": "Borealis", "anchor": groups["Borealis"][0],
+         "description": "Exposure also comprises undrawn credit lines x 50% CCF", **with_c},
+        {"name": "cascade-with-commitments", "group": "Cascade", "anchor": groups["Cascade"][0],
+         "description": "Exposure also comprises undrawn credit lines x 50% CCF", **with_c},
     ]
 
     # ---- write the graph side (no balances) and the bank side ------------
@@ -255,6 +327,8 @@ def main():
     write(GRAPH / "owns.csv", ["owner", "owned", "pct"], owns)
     write(GRAPH / "loans.csv", ["slot", "borrower"], loans)
     write(GRAPH / "guarantees.csv", ["guarantor", "slot", "fraction"], guarantees)
+    write(GRAPH / "commitments.csv", ["holder", "slot"], commitments)
+    (GRAPH / "ontology.json").write_text(json.dumps(EVIDENCE, indent=2) + "\n")
     write(BANK / "balances.csv", ["slot", "balance_usd"],
           [(s, f"{c // 100}.{c % 100:02d}") for s, c in sorted(cents.items())])
     (BANK / "limit.json").write_text(json.dumps({"limit_usd": f"{LIMIT_CENTS // 100}.00"}) + "\n")
@@ -262,27 +336,30 @@ def main():
 
     # ---- ground truth per query ------------------------------------------
     summary = []
-    print(f"{'query':22} {'entities':>8} {'loans':>6} {'utilization':>11}  band")
+    print(f"{'query':26} {'entities':>8} {'items':>6} {'utilization':>11}  band")
     for sc in scenarios:
         o2, g2 = apply_scenario(sc, owns, guarantees)
-        w, members = exposure_weights(sc["anchor"], o2, loans, g2)
+        ev = DEFAULT_COMPRISED + sc.get("enable_evidence", [])
+        w, members, kind = exposure_weights(sc["anchor"], o2, loans, g2, commitments, ev)
         u = utilization(w, cents)
         write(EXPECTED / f"{sc['name']}.csv", ["slot", "weight"],
               sorted((s, f"{x:g}") for s, x in w.items()))
         near = min(abs(u - e) for e in EDGES)
+        by_type = ";".join(f"{t}:{sum(1 for k in kind.values() if k == t)}" for t in ev)
         summary.append([sc["name"], sc["group"], len(members), len(w),
-                        f"{u:.6f}", band(u), f"{near:.4f}"])
-        print(f"{sc['name']:22} {len(members):8d} {len(w):6d} {u:11.4f}  {band(u)}")
+                        f"{u:.6f}", band(u), f"{near:.4f}", by_type])
+        print(f"{sc['name']:26} {len(members):8d} {len(w):6d} {u:11.4f}  {band(u):9} {by_type}")
     write(EXPECTED / "summary.csv",
           ["query", "group", "entities", "obligations", "utilization", "band",
-           "distance_to_nearest_edge"], summary)
+           "distance_to_nearest_edge", "items_by_type"], summary)
 
     # ---- numbers the feasibility check needs ------------------------------
     scaled = [c / LIMIT_CENTS for c in cents.values()]
     bound = {
         "loans": len(loans),
+        "commitments": len(commitments),
         "slots": SLOTS,
-        "slot_fill": round(len(loans) / SLOTS, 4),
+        "slot_fill": round(len(cents) / SLOTS, 4),
         "max_scaled_balance": round(max(scaled), 6),
         "book_total_over_limit": round(sum(scaled), 4),
         "min_distance_to_edge_in_suite": round(min(float(r[6]) for r in summary), 4),

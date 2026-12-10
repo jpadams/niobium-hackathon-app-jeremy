@@ -4,6 +4,11 @@
   "scenario": "do(Acme Holdings acquires 60% of Delta Holdings)",
   "entities": 13,
   "obligations": 55,
-  "query_hash": "960a20ebe0e5c828ace06856efc9adf0861705622cb2af8996158c56e9622629",
+  "items_by_type": {
+    "on_balance_loan": 54,
+    "guarantee_given": 1
+  },
+  "ignored_types": [],
+  "query_hash": "a28770684286bfd7d8b8f68b71f7a6e3660f4631569ec0385f7a6e1c6174154b",
   "graph": "cb3b4934"
 }

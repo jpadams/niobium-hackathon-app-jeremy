@@ -46,6 +46,8 @@ def load(driver, db):
         s.run("MATCH (n) CALL (n) { DETACH DELETE n } IN TRANSACTIONS OF 5000 ROWS").consume()
         s.run("CREATE CONSTRAINT company_id IF NOT EXISTS FOR (c:Company) REQUIRE c.id IS UNIQUE").consume()
         s.run("CREATE CONSTRAINT loan_slot IF NOT EXISTS FOR (l:Loan) REQUIRE l.slot IS UNIQUE").consume()
+        s.run("CREATE CONSTRAINT commitment_slot IF NOT EXISTS FOR (k:Commitment) REQUIRE k.slot IS UNIQUE").consume()
+        s.run("CREATE CONSTRAINT evidence_key IF NOT EXISTS FOR (t:EvidenceType) REQUIRE t.key IS UNIQUE").consume()
         s.run("UNWIND $r AS r CREATE (:Company {id: r.id, name: r.name, kind: r.kind})",
               r=rows("companies.csv")).consume()
         s.run("UNWIND $r AS r MATCH (a:Company {id: r.owner}), (b:Company {id: r.owned}) "
@@ -55,12 +57,27 @@ def load(driver, db):
         s.run("UNWIND $r AS r MATCH (g:Company {id: r.guarantor}), (l:Loan {slot: toInteger(r.slot)}) "
               "CREATE (g)-[:GUARANTEES {fraction: toFloat(r.fraction)}]->(l)",
               r=rows("guarantees.csv")).consume()
+        s.run("UNWIND $r AS r MATCH (h:Company {id: r.holder}) "
+              "CREATE (h)-[:HAS_COMMITMENT]->(:Commitment {slot: toInteger(r.slot)})",
+              r=rows("commitments.csv")).consume()
+        onto = json.loads((ROOT / "data" / "graph" / "ontology.json").read_text())
+        s.run("CREATE (:Concept {key: 'exposure', name: 'Exposure', "
+              "description: 'What the bank could lose on a connected group. Not a field: it comprises kinds of evidence.'})").consume()
+        s.run("MATCH (x:Concept {key: 'exposure'}) UNWIND $t AS t "
+              "CREATE (e:EvidenceType {key: t.key, name: t.name, source_system: t.source_system, "
+              "factor: t.factor, rule: t.rule, domain: t.domain}) "
+              "FOREACH (_ IN CASE WHEN t.comprised THEN [1] ELSE [] END | CREATE (x)-[:COMPRISES]->(e))",
+              t=onto).consume()
     print("loaded", {k: len(rows(k)) for k in
-                     ("companies.csv", "owns.csv", "loans.csv", "guarantees.csv")})
+                     ("companies.csv", "owns.csv", "loans.csv", "guarantees.csv", "commitments.csv")},
+          "+ exposure ontology")
 
 
 def apply_scenario(tx, sc):
     """do(X): edit the graph inside the (to be rolled back) transaction."""
+    for k in sc.get("enable_evidence", []):        # test-only ontology edit
+        tx.run("MATCH (x:Concept {key: 'exposure'}), (t:EvidenceType {key: $k}) "
+               "MERGE (x)-[:COMPRISES]->(t)", k=k).consume()
     for e in sc.get("add_owns", []):
         tx.run("MATCH (a:Company {id: $o}), (b:Company {id: $t}) CREATE (a)-[:OWNS {pct: $p}]->(b)",
                o=e["owner"], t=e["owned"], p=float(e["pct"])).consume()
@@ -90,24 +107,34 @@ def run(driver, db, out=OUT, names=None, compare=True, source=""):
                 tx.rollback()                     # never change the stored graph
         got = {r["slot"]: float(r["weight"]) for r in res}
         entities = res[0]["entities"] if res else 0
+        by_type = {}
+        for r in res:
+            by_type[r["type"]] = by_type.get(r["type"], 0) + 1
+        ignored = res[0]["ignored_types"] if res else []
         with open(out / f"{sc['name']}.csv", "w", newline="") as f:
             w = csv.writer(f, lineterminator="\n")
             w.writerow(["slot", "weight"])
             w.writerows((k, f"{v:g}") for k, v in sorted(got.items()))
-        qhash = hashlib.sha256((TEMPLATE + json.dumps(sc, sort_keys=True)).encode()).hexdigest()
+        with driver.session(database=db) as s2:
+            definition = [r.data() for r in s2.run(
+                "MATCH (:Concept {key: 'exposure'})-[:COMPRISES]->(t:EvidenceType) "
+                "RETURN t.key AS key, t.factor AS factor ORDER BY key")]
+        qhash = hashlib.sha256((TEMPLATE + json.dumps(sc, sort_keys=True)
+                                + json.dumps(definition)).encode()).hexdigest()
         (out / f"{sc['name']}.coverage.json").write_text(json.dumps({
             "query": sc["name"], "anchor": sc["anchor"], "scenario": sc.get("description", "today"),
-            "entities": entities, "obligations": len(got), "query_hash": qhash,
+            "entities": entities, "obligations": len(got), "items_by_type": by_type,
+            "ignored_types": ignored, "query_hash": qhash,
             "graph": source}, indent=2) + "\n")
         if not compare:
-            print(f"{sc['name']:22} entities={entities:3d} obligations={len(got):3d} -> {out}")
+            print(f"{sc['name']:26} entities={entities:3d} items={len(got):3d} -> {out}  {by_type}")
             continue
         with open(ROOT / "data" / "expected" / f"{sc['name']}.csv") as f:
             want = {int(r["slot"]): float(r["weight"]) for r in csv.DictReader(f)}
         same = got.keys() == want.keys() and all(abs(got[k] - want[k]) < 1e-12 for k in got)
         ok &= same
-        print(f"{sc['name']:22} entities={entities:3d} obligations={len(got):3d} "
-              f"{'MATCH' if same else 'MISMATCH'}")
+        print(f"{sc['name']:26} entities={entities:3d} items={len(got):3d} "
+              f"{'MATCH' if same else 'MISMATCH'}  {by_type}")
     return ok
 
 

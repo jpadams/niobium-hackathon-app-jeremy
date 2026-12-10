@@ -1,8 +1,9 @@
 {
   "loans": 1461,
+  "commitments": 79,
   "slots": 32768,
-  "slot_fill": 0.0446,
+  "slot_fill": 0.047,
   "max_scaled_balance": 0.22,
-  "book_total_over_limit": 9.8484,
+  "book_total_over_limit": 11.05,
   "min_distance_to_edge_in_suite": 0.03
 }

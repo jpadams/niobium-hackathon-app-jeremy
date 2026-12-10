@@ -26,7 +26,8 @@ print("(a) What the analyst gets (key service releases the band only)")
 band_ok = bank["band"] == ref["band"]
 ok &= band_ok
 print(f"    band: {bank['band']:9}  ground truth (exact ledger): {ref['band']:9}  {'OK' if band_ok else 'WRONG'}")
-print(f"    coverage: {ref['entities']} entities, {ref['obligations']} obligations")
+print(f"    coverage: {ref['entities']} entities, {ref['obligations']} items"
+      + (f" ({ref['items_by_type'].replace(';', ', ')})" if ref.get("items_by_type") else ""))
 if items is not None:
     exact = whole = within = 0
     for r in items:

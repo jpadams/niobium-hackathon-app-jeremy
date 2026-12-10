@@ -51,5 +51,32 @@
         "fraction": 1.0
       }
     ]
+  },
+  {
+    "name": "acme-with-commitments",
+    "group": "Acme",
+    "anchor": "C0000",
+    "description": "Exposure also comprises undrawn credit lines x 50% CCF",
+    "enable_evidence": [
+      "undrawn_commitment"
+    ]
+  },
+  {
+    "name": "borealis-with-commitments",
+    "group": "Borealis",
+    "anchor": "C0009",
+    "description": "Exposure also comprises undrawn credit lines x 50% CCF",
+    "enable_evidence": [
+      "undrawn_commitment"
+    ]
+  },
+  {
+    "name": "cascade-with-commitments",
+    "group": "Cascade",
+    "anchor": "C0021",
+    "description": "Exposure also comprises undrawn credit lines x 50% CCF",
+    "enable_evidence": [
+      "undrawn_commitment"
+    ]
   }
 ]

@@ -56,6 +56,19 @@ being complete (DESIGN.md §5). The auditor copy is how that gets checked
 Every scenario moves its group to a different band, and 0 bands are wrong in
 any mode.
 
+**Evidence ontology (DESIGN.md §11):** with undrawn credit lines counted at
+50%, the results were:
+
+| Query | Band | Auditor | Where run |
+|---|---|---|---|
+| acme-with-commitments | Elevated (0.80) | 47/47 exact cents, 49/49 within ½¢ | CPU, sim-full, **Fog via the agent** |
+| borealis-with-commitments | Breached (1.05) | 61/61, 64/64 | CPU, sim-full |
+| cascade-with-commitments | Low (0.47) | 40/40, 41/41 | CPU, sim-full |
+
+The encrypted program was unchanged: the same trace (6,170 instructions) and
+an empty diff of `app/`. Worst encryption error over all 9 queries on CPU was
+7.5 × 10⁻¹² of the limit, and 0.108 ¢ per auditor item.
+
 ## Error ledger
 
 | Layer | Bank: share of limit | Auditor: per item | Source |

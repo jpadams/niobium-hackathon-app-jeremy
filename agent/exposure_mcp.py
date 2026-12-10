@@ -2,6 +2,7 @@
 """Exposure agent tools, as a local MCP server (stdio).
 
 The agent (any MCP client, e.g. Claude Code or Claude Desktop) can:
+  exposure_definition  what "exposure" comprises right now (evidence types, factors)
   find_company      look a company up by name           (graph only)
   group_structure   see who controls whom, guarantees    (graph only, no money)
   company_loans     list a company's loan slots          (graph only, no money)
@@ -73,6 +74,9 @@ mcp = MCPServer(
         "sales of subsidiaries, new guarantees). Balances are encrypted end to end and computed on the "
         "Niobium Fog; you only ever receive a band: Low (<50% of limit), Moderate (50-75%), "
         "Elevated (75-90%), Critical (90-100%), Breached (>=100%). Never estimate or invent amounts. "
+        "Exposure is not a field: the graph ontology decides which kinds of evidence count "
+        "(see exposure_definition); if a band changes between questions, check whether the "
+        "definition changed. "
         "If the key service refuses a query, explain its reason; do not try to work around it."),
 )
 
@@ -91,6 +95,22 @@ def _resolve(company: str) -> dict:
     if len(rows) != 1:
         raise ToolError(f"'{company}' matches {len(rows)} companies; use find_company and pass an exact id.")
     return rows[0]
+
+
+@mcp.tool()
+def exposure_definition() -> dict:
+    """What 'exposure' comprises right now, as defined in the graph ontology: each evidence
+    type, its source system and the factor it counts at. Types not comprised are listed too
+    (available slices). Changing this is a governance edit, not something this agent can do."""
+    rows = _read("""
+        MATCH (t:EvidenceType)
+        OPTIONAL MATCH (x:Concept {key: 'exposure'})-[r:COMPRISES]->(t)
+        RETURN t.key AS key, t.name AS name, t.source_system AS source_system, t.factor AS factor,
+               t.domain AS domain, r IS NOT NULL AS comprised, toString(r.since) AS since
+        ORDER BY comprised DESC, domain, key""")
+    return {"comprised": [r for r in rows if r["comprised"]],
+            "available_not_counted": [{k: r[k] for k in ("key", "name", "source_system", "domain")}
+                                      for r in rows if not r["comprised"]]}
 
 
 @mcp.tool()
@@ -196,7 +216,12 @@ def check_exposure(company: str,
             tx.rollback()
     if not rows:
         raise ToolError("the exposure template selected no loans")
-    qhash = hashlib.sha256((run_exposure.TEMPLATE + json.dumps(sc, sort_keys=True)).encode()).hexdigest()
+    definition = _read("MATCH (:Concept {key: 'exposure'})-[:COMPRISES]->(t:EvidenceType) "
+                       "RETURN t.key AS key, t.factor AS factor ORDER BY key")
+    # The fingerprint covers the rules, the interventions AND the ontology in force,
+    # so an auditor can tell which definition of exposure produced a verdict.
+    qhash = hashlib.sha256((run_exposure.TEMPLATE + json.dumps(sc, sort_keys=True)
+                            + json.dumps(definition)).encode()).hexdigest()
     qid = f"{re.sub(r'[^a-z0-9]+', '-', c['name'].lower()).strip('-')}-{qhash[:8]}"
     weights = ",".join(f"{r['slot']}:{r['weight']:g}" for r in rows)
 
@@ -214,12 +239,15 @@ def check_exposure(company: str,
     if out.get("refused"):
         return {"group_of": c["name"], "scenario": " + ".join(desc) or "today (no interventions)",
                 "refused_by_key_service": out["reason"],
-                "coverage": {"entities": rows[0]["entities"], "obligations": rows[0]["obligations"]}}
+                "coverage": {"entities": rows[0]["entities"], "items": rows[0]["obligations"]}}
     return {
         "group_of": c["name"],
         "scenario": " + ".join(desc) or "today (no interventions)",
         "band": out["band"],
-        "coverage": {"entities": rows[0]["entities"], "obligations": rows[0]["obligations"],
+        "coverage": {"entities": rows[0]["entities"], "items": rows[0]["obligations"],
+                     "items_by_evidence_type": {t: sum(1 for r in rows if r["type"] == t)
+                                                for t in dict.fromkeys(r["type"] for r in rows)},
+                     **({"ignored_evidence_types": rows[0]["ignored_types"]} if rows[0]["ignored_types"] else {}),
                      "query_hash": qhash[:16], "graph": ENV.get("AURA_INSTANCEID", "local")},
         "computed_on": {"fog": "Niobium Fog (encrypted)", "cpu": "VM CPU (encrypted)",
                         "sim": "local simulator (encrypted)"}[m],

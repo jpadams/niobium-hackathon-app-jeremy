@@ -4,6 +4,11 @@
   "scenario": "today",
   "entities": 9,
   "obligations": 46,
-  "query_hash": "4fb89138c9b9fa87eefaf00da0cf2d766998db2b0fa690d3a7355c4b878264f3",
+  "items_by_type": {
+    "on_balance_loan": 45,
+    "guarantee_given": 1
+  },
+  "ignored_types": [],
+  "query_hash": "fc3993c098b855eea889a2aec5416eaf5ec7b459727ce370c1f1a51a21b5127e",
   "graph": "cb3b4934"
 }

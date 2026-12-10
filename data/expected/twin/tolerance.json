@@ -1,7 +1,7 @@
 {
   "scale_bits": 59,
   "utilization_tolerance": 1e-06,
-  "min_distance_to_band_edge_in_suite": 0.030028634067999938,
+  "min_distance_to_band_edge_in_suite": 0.029979474242500026,
   "auditor_item_tolerance_cents": 0.5,
   "auditor_item_tolerance_share_of_limit": 5e-12,
   "noise_sweep": [

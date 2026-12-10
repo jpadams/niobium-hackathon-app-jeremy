@@ -132,6 +132,22 @@ EXPOSURE_MODE=cpu .venv/bin/python agent/exposure_mcp.py   # faster, VM CPU inst
   isolate a single balance (DESIGN.md §4). Reset it between demo rehearsals
   with `./vm.sh "rm -f run_agent/key_service_history.json"`.
 
+## Demo beat: "exposure is not a field"
+
+What counts as exposure is graph data: `(:Concept {key:'exposure'})-[:COMPRISES]->(:EvidenceType {factor})`.
+Adding a kind of evidence is a graph edit, not a cryptography change.
+
+1. Reset: `./vm.sh "rm -f run_agent/key_service_history.json"`.
+2. Ask the agent: "What's our exposure to the Acme group?" → **Moderate**
+   (45 loans and 1 guarantee).
+3. As the risk officer, add undrawn credit lines at a 50% credit conversion
+   factor: `neo4j-cli query --env aura.env --rw "$(cat cypher/ontology_add_commitments.cypher)"`
+   (or paste the file into Neo4j Browser).
+4. Ask again → **Elevated** (plus 3 undrawn lines), from the same encrypted
+   program on the Fog. Ask the agent why the band moved; it checks
+   `exposure_definition`.
+5. Reset: `neo4j-cli query --env aura.env --rw "$(cat cypher/ontology_remove_commitments.cypher)"`.
+
 ## The graph side (Neo4j)
 
 ```bash

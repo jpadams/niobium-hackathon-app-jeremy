@@ -1,0 +1,15 @@
+{
+  "query": "acme-with-commitments",
+  "anchor": "C0000",
+  "scenario": "Exposure also comprises undrawn credit lines x 50% CCF",
+  "entities": 9,
+  "obligations": 49,
+  "items_by_type": {
+    "on_balance_loan": 45,
+    "guarantee_given": 1,
+    "undrawn_commitment": 3
+  },
+  "ignored_types": [],
+  "query_hash": "75b8df89bdef13b23b1148a2b657231ad5a34b45a5d04fb2b1440fd726970444",
+  "graph": "cb3b4934"
+}

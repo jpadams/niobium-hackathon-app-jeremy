@@ -1,7 +1,10 @@
-query,group,entities,obligations,utilization,band,distance_to_nearest_edge
-baseline-acme,Acme,9,46,0.620025,Moderate,0.1200
-baseline-borealis,Borealis,12,61,0.930029,Critical,0.0300
-baseline-cascade,Cascade,6,39,0.410020,Low,0.0900
-acme-acquires-delta,Acme,13,55,0.950029,Critical,0.0500
-borealis-sells-sub,Borealis,4,21,0.243197,Low,0.2568
-cascade-guarantees,Cascade,6,40,0.630020,Moderate,0.1200
+query,group,entities,obligations,utilization,band,distance_to_nearest_edge,items_by_type
+baseline-acme,Acme,9,46,0.620025,Moderate,0.1200,on_balance_loan:45;guarantee_given:1
+baseline-borealis,Borealis,12,61,0.930029,Critical,0.0300,on_balance_loan:59;guarantee_given:2
+baseline-cascade,Cascade,6,39,0.410020,Low,0.0900,on_balance_loan:38;guarantee_given:1
+acme-acquires-delta,Acme,13,55,0.950029,Critical,0.0500,on_balance_loan:54;guarantee_given:1
+borealis-sells-sub,Borealis,4,21,0.243197,Low,0.2568,on_balance_loan:20;guarantee_given:1
+cascade-guarantees,Cascade,6,40,0.630020,Moderate,0.1200,on_balance_loan:38;guarantee_given:2
+acme-with-commitments,Acme,9,49,0.800026,Elevated,0.0500,on_balance_loan:45;guarantee_given:1;undrawn_commitment:3
+borealis-with-commitments,Borealis,12,64,1.050030,Breached,0.0500,on_balance_loan:59;guarantee_given:2;undrawn_commitment:3
+cascade-with-commitments,Cascade,6,41,0.470021,Low,0.0300,on_balance_loan:38;guarantee_given:1;undrawn_commitment:2

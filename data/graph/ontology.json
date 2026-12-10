@@ -1,0 +1,74 @@
+[
+  {
+    "key": "on_balance_loan",
+    "name": "Loans drawn",
+    "source_system": "Core banking",
+    "factor": 1.0,
+    "rule": "R3",
+    "domain": "bank",
+    "comprised": true
+  },
+  {
+    "key": "guarantee_given",
+    "name": "Guarantees given (x guaranteed fraction)",
+    "source_system": "Loan servicing",
+    "factor": 1.0,
+    "rule": "R4",
+    "domain": "bank",
+    "comprised": true
+  },
+  {
+    "key": "undrawn_commitment",
+    "name": "Undrawn credit lines (credit conversion factor)",
+    "source_system": "Core banking",
+    "factor": 0.5,
+    "rule": "R6",
+    "domain": "bank",
+    "comprised": false
+  },
+  {
+    "key": "contract_obligation",
+    "name": "Contract obligation",
+    "source_system": "Salesforce",
+    "factor": null,
+    "rule": null,
+    "domain": "customer",
+    "comprised": false
+  },
+  {
+    "key": "outstanding_invoice",
+    "name": "Outstanding invoices (AR aging)",
+    "source_system": "SAP",
+    "factor": null,
+    "rule": null,
+    "domain": "customer",
+    "comprised": false
+  },
+  {
+    "key": "service_incident",
+    "name": "Service incidents vs SLA",
+    "source_system": "PagerDuty",
+    "factor": null,
+    "rule": null,
+    "domain": "customer",
+    "comprised": false
+  },
+  {
+    "key": "production_dependency",
+    "name": "Production dependency (blast radius)",
+    "source_system": "GitHub",
+    "factor": null,
+    "rule": null,
+    "domain": "customer",
+    "comprised": false
+  },
+  {
+    "key": "security_risk",
+    "name": "Open vulnerabilities on the critical path",
+    "source_system": "Security",
+    "factor": null,
+    "rule": null,
+    "domain": "customer",
+    "comprised": false
+  }
+]

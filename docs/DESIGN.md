@@ -518,3 +518,48 @@ refuses a selection that differs from an earlier one by fewer than 2 loans.
 Tested: "Cascade today", then "Cascade + a 100% guarantee of one outside loan"
 (a difference of 1 loan) was refused.
 
+## 11. "Exposure is not a field": evidence ontology (bank slice, live add)
+
+Exposure isn't a column in any one system. It's a *concept* that comprises
+kinds of evidence, each from its own source system. The graph holds that
+definition:
+
+```
+(:Concept {key:'exposure'})-[:COMPRISES]->(:EvidenceType {key, name, source_system, factor})
+```
+
+| Evidence type | Source | Factor | Rule | At start |
+|---|---|---|---|---|
+| Loans drawn | Core banking | 1.0 | R3 | comprised |
+| Guarantees given | Loan servicing | 1.0 × guaranteed fraction | R4 | comprised |
+| Undrawn credit lines | Core banking | 0.5 (credit conversion factor) | R6 | present, **not** comprised |
+| Contract obligation, outstanding invoices, service incidents, production dependency, security risk | Salesforce, SAP, PagerDuty, GitHub, Security | n/a | none | slide-only (customer-exposure slices of the same engine) |
+
+- **How the template uses it:** each rule runs only if its evidence type is
+  comprised, and the weight is the selection × the type's factor, read from
+  the graph. A comprised type the template has no rule for is reported as
+  ignored and is not counted (fails closed).
+- **Why the encrypted program doesn't change:** a slot is now an *evidence
+  item* (loans in slots 0–1460, undrawn lines from 1461 on), and the program
+  is still `Σ amount × weight` with weights in [0, 1]. Adding a kind of
+  evidence adds items and factors, which the graph decides. It adds no
+  encrypted steps, keys or recordings: `app/` is byte-for-byte unchanged. The
+  worst-case total rose from 9.85 to 11.05× the limit, still under the
+  encryptor's limit of 16.
+- **Governance:** changing the ontology is a presenter or risk-officer edit
+  (`cypher/ontology_add_commitments.cypher` / `..._remove_...`). The agent can
+  read it (`exposure_definition`) but can't change it. The query fingerprint
+  covers the template, the interventions and the ontology in force, so a
+  verdict records which definition of exposure produced it.
+- **Privacy:** the factors end up inside the encrypted weights, so the Fog
+  never sees them. The graph service knows the ontology, which is policy, not
+  money.
+- **Measured:** the 3 new queries pass on CPU and in the real-math simulator,
+  and on the Fog via the agent:
+
+  | Group | Loans + guarantees | + undrawn lines × 50% |
+  |---|---|---|
+  | Acme | Moderate (0.62) | **Elevated** (0.80) |
+  | Borealis | Critical (0.93) | **Breached** (1.05) |
+  | Cascade | Low (0.41) | Low (0.47) |
+
