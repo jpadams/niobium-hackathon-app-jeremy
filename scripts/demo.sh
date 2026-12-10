@@ -6,6 +6,7 @@
 #   ./scripts/demo.sh add      live edit: exposure now comprises undrawn credit lines (x 0.5)
 #   ./scripts/demo.sh remove   reset: undrawn credit lines no longer count
 #   ./scripts/demo.sh status   what exposure comprises right now + recent Fog jobs
+#   DEMO_FORMAT=toon ./scripts/demo.sh ...   compact output for agents (default: table, for humans)
 #   ./scripts/demo.sh show [id]  what the graph selects for the group (default C0000):
 #                              the definition with its audit trail + items by evidence type
 #
@@ -14,12 +15,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MODE="${EXPOSURE_MODE:-fog}"
+# Output format: table (default, for humans) or toon (compact, for agents/scripts).
+FMT="${DEMO_FORMAT:-table}"
+# toon output carries a header/trailer we trim; table output is printed as is.
+trim() { if [ "$FMT" = toon ]; then sed -n '/rows/,/^truncated/p' | grep -v truncated; else cat; fi; }
 
-cy() { neo4j-cli query --env aura.env --rw --format toon "$(cat "$1")" | sed -n '/rows/,/^truncated/p' | grep -v truncated; }
+cy() { neo4j-cli query --env aura.env --rw --format "$FMT" "$(cat "$1")" | trim; }
 definition() {
-  neo4j-cli query --env aura.env --format toon \
+  neo4j-cli query --env aura.env --format "$FMT" \
     "MATCH (:Concept {key:'exposure'})-[:COMPRISES]->(t:EvidenceType) RETURN t.name AS counts_as_exposure, t.factor AS factor ORDER BY t.key" \
-    | sed -n '/rows/,/^truncated/p' | grep -v truncated
+    | trim
 }
 
 case "${1:-}" in
@@ -61,17 +66,17 @@ PY
     # which items it selects for the group, by evidence type. Read-only.
     ANCHOR="${2:-C0000}"
     echo "== exposure comprises (the governed definition)"
-    neo4j-cli query --env aura.env --format toon \
+    neo4j-cli query --env aura.env --format "$FMT" \
       "MATCH (:Concept {key:'exposure'})-[r:COMPRISES]->(t:EvidenceType)
        RETURN t.name AS evidence, t.factor AS factor, toString(r.since) AS since, r.approved_by AS approved_by ORDER BY t.key" \
-      | sed -n '/rows/,/^truncated/p' | grep -v truncated
+      | trim
     echo "== items selected for group of $ANCHOR, by evidence type"
     q="$(sed "s/\$anchor/'$ANCHOR'/g" cypher/exposure.cypher)
        // summarise
        "
-    neo4j-cli query --env aura.env --format toon \
+    neo4j-cli query --env aura.env --format "$FMT" \
       "CALL () { $(grep -v '^//' <<<"$q") } RETURN type, count(*) AS items, max(entities) AS entities, max(ignored_types) AS ignored_types ORDER BY type" \
-      | sed -n '/rows/,/^truncated/p' | grep -v truncated
+      | trim
     ;;
   status)
     definition
