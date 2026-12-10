@@ -134,6 +134,10 @@ EXPOSURE_MODE=cpu .venv/bin/python agent/exposure_mcp.py   # faster, VM CPU inst
 
 ## Demo beat: "exposure is not a field"
 
+Shortcut: `./scripts/demo.sh prep` checks the setup, switches undrawn lines off, warms the Fog
+gateway and clears the key service's history. Then use `./scripts/demo.sh add` and `./scripts/demo.sh remove` for the
+live edit and the reset, and `./scripts/demo.sh status` to see the current definition.
+
 What counts as exposure is graph data: `(:Concept {key:'exposure'})-[:COMPRISES]->(:EvidenceType {factor})`.
 Adding a kind of evidence is a graph edit, not a cryptography change.
 
