@@ -1,0 +1,7 @@
+query,group,entities,obligations,utilization,band,distance_to_nearest_edge
+baseline-acme,Acme,9,46,0.620025,Moderate,0.1200
+baseline-borealis,Borealis,12,61,0.930029,Critical,0.0300
+baseline-cascade,Cascade,6,39,0.410020,Low,0.0900
+acme-acquires-delta,Acme,13,55,0.950029,Critical,0.0500
+borealis-sells-sub,Borealis,4,21,0.243197,Low,0.2568
+cascade-guarantees,Cascade,6,40,0.630020,Moderate,0.1200

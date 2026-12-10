@@ -1,0 +1,8 @@
+{
+  "loans": 1461,
+  "slots": 32768,
+  "slot_fill": 0.0446,
+  "max_scaled_balance": 0.22,
+  "book_total_over_limit": 9.8484,
+  "min_distance_to_edge_in_suite": 0.03
+}

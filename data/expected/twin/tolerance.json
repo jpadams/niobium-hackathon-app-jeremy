@@ -1,0 +1,49 @@
+{
+  "scale_bits": 59,
+  "utilization_tolerance": 1e-06,
+  "min_distance_to_band_edge_in_suite": 0.030028634067999938,
+  "auditor_item_tolerance_cents": 0.5,
+  "auditor_item_tolerance_share_of_limit": 5e-12,
+  "noise_sweep": [
+    {
+      "noise_bits": 30,
+      "item_exact_cent_rate": 0.0045,
+      "total_error_worst": 3.0517578125e-05
+    },
+    {
+      "noise_bits": 32,
+      "item_exact_cent_rate": 0.01655,
+      "total_error_worst": 7.62939453125e-06
+    },
+    {
+      "noise_bits": 34,
+      "item_exact_cent_rate": 0.06865,
+      "total_error_worst": 1.9073486328125e-06
+    },
+    {
+      "noise_bits": 36,
+      "item_exact_cent_rate": 0.2686,
+      "total_error_worst": 4.76837158203125e-07
+    },
+    {
+      "noise_bits": 38,
+      "item_exact_cent_rate": 0.8332,
+      "total_error_worst": 1.1920928955078125e-07
+    },
+    {
+      "noise_bits": 40,
+      "item_exact_cent_rate": 1.0,
+      "total_error_worst": 2.9802322387695312e-08
+    },
+    {
+      "noise_bits": 42,
+      "item_exact_cent_rate": 1.0,
+      "total_error_worst": 7.450580596923828e-09
+    },
+    {
+      "noise_bits": 44,
+      "item_exact_cent_rate": 1.0,
+      "total_error_worst": 1.862645149230957e-09
+    }
+  ]
+}

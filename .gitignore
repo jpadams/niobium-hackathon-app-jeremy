@@ -18,3 +18,10 @@ server_home/
 __pycache__/
 
 .DS_Store
+
+# Graph-side outputs (weights per query)
+out/
+
+# Aura credentials (never committed, never copied to the VM)
+aura.env
+Neo4j-*.txt

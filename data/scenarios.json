@@ -1,0 +1,55 @@
+[
+  {
+    "name": "baseline-acme",
+    "group": "Acme",
+    "anchor": "C0000"
+  },
+  {
+    "name": "baseline-borealis",
+    "group": "Borealis",
+    "anchor": "C0013"
+  },
+  {
+    "name": "baseline-cascade",
+    "group": "Cascade",
+    "anchor": "C0021"
+  },
+  {
+    "name": "acme-acquires-delta",
+    "group": "Acme",
+    "anchor": "C0000",
+    "description": "do(Acme Holdings acquires 60% of Delta Holdings)",
+    "add_owns": [
+      {
+        "owner": "C0000",
+        "owned": "C0027",
+        "pct": 60
+      }
+    ]
+  },
+  {
+    "name": "borealis-sells-sub",
+    "group": "Borealis",
+    "anchor": "C0009",
+    "description": "do(Borealis sells its controlling stake in C0010)",
+    "remove_owns": [
+      {
+        "owner": "C0009",
+        "owned": "C0010"
+      }
+    ]
+  },
+  {
+    "name": "cascade-guarantees",
+    "group": "Cascade",
+    "anchor": "C0021",
+    "description": "do(Cascade Holdings guarantees 100% of loan slot 1410)",
+    "add_guarantees": [
+      {
+        "guarantor": "C0021",
+        "slot": 1410,
+        "fraction": 1.0
+      }
+    ]
+  }
+]
