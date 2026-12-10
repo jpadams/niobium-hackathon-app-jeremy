@@ -1,0 +1,9 @@
+{
+  "query": "baseline-acme",
+  "anchor": "C0000",
+  "scenario": "today",
+  "entities": 9,
+  "obligations": 46,
+  "query_hash": "4fb89138c9b9fa87eefaf00da0cf2d766998db2b0fa690d3a7355c4b878264f3",
+  "graph": "cb3b4934"
+}
